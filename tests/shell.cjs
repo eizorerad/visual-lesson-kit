@@ -100,6 +100,16 @@ test('reading header switches both locales without losing disclosure, query, scr
  const ids=Array.from(d.querySelectorAll('[id]'),el=>el.id);assert.equal(new Set(ids).size,ids.length,'reading language has no duplicate IDs');
 });
 
+test('a viewer that forbids history writes still steps and navigates; the address mirror is switched off after the first refusal',async t=>{
+ const {w,d}=fixture(t);
+ let attempts=0;
+ w.history.replaceState=function(){attempts++;throw new w.DOMException('A history state object cannot be created in a document with URL about:srcdoc','SecurityError');};
+ w.D.deck.next();await settle();assert.equal(w.D.deck.current().step,1);
+ w.D.deck.next();await settle();assert.equal(w.D.deck.current().step,2);
+ w.D.deck.show(1,3);await settle();assert.deepEqual([w.D.deck.current().index,w.D.deck.current().step],[1,3]);
+ assert.equal(d.querySelector('#stepCount').textContent,'Шаг 4 / 8');
+ assert.equal(attempts,1,'after the first SecurityError the deck stops writing the address instead of throwing out of every step');
+});
 test('continuous playback synchronizes notes and hash without replaying or replacing scene actors',async t=>{
  const {w,d,builds,click}=fixture(t),root=w.D.deck.root(),input=root.querySelector('input'),count=builds();
  input.value='41';
