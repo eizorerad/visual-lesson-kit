@@ -331,9 +331,19 @@
     });
     renderNotes();
     if (byId('chrome')) global.D.i18n.apply(byId('chrome'));
-    if (global.history && global.history.replaceState) {
-      global.history.replaceState(null, '', '#' + (index + 1) + (mount.step ? '.' + mount.step : ''));
-    }
+    mirrorHash();
+  }
+
+  /* The address mirrors the position as #scene.step so a link can open a state. A sandboxed
+     viewer (an about:srcdoc frame, a file preview) refuses history writes with a SecurityError;
+     the deck keeps its own position, so the mirror is switched off there instead of throwing
+     out of every step. */
+  var urlWritable = true;
+  function mirrorHash() {
+    if (!mount || !urlWritable || !global.history || typeof global.history.replaceState !== 'function') return;
+    var hash = '#' + (mount.index + 1) + (mount.step ? '.' + mount.step : '');
+    try { global.history.replaceState(null, '', hash); }
+    catch (error) { urlWritable = false; }
   }
 
   function show(index, step) {
