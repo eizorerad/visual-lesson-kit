@@ -7,7 +7,7 @@
 .qa-source { color: var(--color-muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .qa-guide-toggle, .qa-scene-jump {
   font: inherit; line-height: 1.4; color: var(--color-primary); border: 1px solid var(--color-dim);
-  border-radius: 5px; padding: 9px 11px; background: var(--color-bg); cursor: pointer;
+  border-radius:0; padding: 9px 11px; background: var(--color-bg); cursor: pointer;
   text-align: left; white-space: normal; width: 100%;
 }
 .qa-scene-jump { margin: 2px 0 14px; }
@@ -17,7 +17,7 @@
 .qa-search {
   box-sizing: border-box; width: 100%; font: inherit; font-size: 16px;
   color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-dim);
-  border-radius: 5px; padding: 10px 11px;
+  border-radius:0; padding: 10px 11px;
 }
 .qa-result-count { margin: 8px 0 18px; color: var(--color-muted); font-size: 13px; }
 .qa-item > summary:focus-visible, .qa-search:focus-visible,

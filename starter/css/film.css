@@ -13,7 +13,7 @@
 #languageToggle{min-width:40px;font-size:12px;}
 .film-scene svg text{font-family:var(--f-text);}
 .film-scene .lesson-slider{font-size:21px;}
-.film-scene .lesson-buttons button{font-size:20px;padding:8px 18px;border-radius:2px;}
+.film-scene .lesson-buttons button{font-size:20px;padding:8px 18px;border-radius:0;}
 .film-scene .evidence-button{bottom:9px;right:30px;font-size:12px;border-color:var(--color-dim);}
 .film-scene .film-answer{font-family:var(--f-text);font-size:25px;position:absolute;text-align:center;}
 .chrome{background:color-mix(in srgb, var(--color-bg) 90.0%, transparent);border-color:var(--color-dim);opacity:.65;transition:opacity .2s;}

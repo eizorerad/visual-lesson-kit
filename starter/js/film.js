@@ -22,9 +22,18 @@ function seg(el,x1,y1,x2,y2,width){put(el,'x1',x1);put(el,'y1',y1);put(el,'x2',x
 function dot(parent,x,y,r=6,color=C.gold){const el=s('circle',{cx:x,cy:y,r,fill:color});parent.append(el);return el;}
 function pos(el,x,y){put(el,'cx',x);put(el,'cy',y);}
 function at(el,x,y){put(el,'transform',`translate(${x} ${y})`);}
+/* The shaft keeps the requested endpoints as attributes but is painted only up to the base of the head,
+   with a flat cap: no round blob shows past the tip, whatever the stroke width. */
 function arrow(parent,color=C.gold,width=4){
- const q=s('g'),shaft=line(q,0,0,0,0,color,width),head=s('path',{fill:color});q.append(head);parent.append(q);
- return {g:q,shaft,head,set(x1,y1,x2,y2){seg(shaft,x1,y1,x2,y2);const a=Math.atan2(y2-y1,x2-x1),l=Math.min(14,Math.hypot(x2-x1,y2-y1)/2),w=l*.46;head.setAttribute('d',`M${x2},${y2} L${x2-l*Math.cos(a)+w*Math.sin(a)},${y2-l*Math.sin(a)-w*Math.cos(a)} L${x2-l*Math.cos(a)-w*Math.sin(a)},${y2-l*Math.sin(a)+w*Math.cos(a)} Z`);}};
+ const q=s('g'),shaft=line(q,0,0,0,0,color,width),head=s('path',{fill:color});shaft.setAttribute('stroke-linecap','butt');q.append(head);parent.append(q);
+ return {g:q,shaft,head,set(x1,y1,x2,y2){seg(shaft,x1,y1,x2,y2);const len=Math.hypot(x2-x1,y2-y1),a=Math.atan2(y2-y1,x2-x1),l=Math.min(Math.max(14,width*3),len/2),w=l*.46;shaft.setAttribute('stroke-dasharray',len>0?`${Math.max(0,len-l+Math.min(1,l)).toFixed(2)} ${(len+1).toFixed(2)}`:'');head.setAttribute('d',`M${x2},${y2} L${x2-l*Math.cos(a)+w*Math.sin(a)},${y2-l*Math.sin(a)-w*Math.cos(a)} L${x2-l*Math.cos(a)-w*Math.sin(a)},${y2-l*Math.sin(a)+w*Math.cos(a)} Z`);}};
+}
+/* A frame with square corners: a hairline by default and never heavier than 2 px. */
+function frame(parent,box,attrs={}){
+ if(!box||![box.x,box.y,box.width,box.height].every(Number.isFinite))throw new TypeError('frame box must contain finite x, y, width and height');
+ const look=Object.assign({x:box.x,y:box.y,width:box.width,height:box.height,fill:'none',stroke:C.dim,'stroke-width':1},attrs,{rx:0});
+ if(+look['stroke-width']>2)look['stroke-width']=2;
+ const el=s('rect',look);parent.append(el);return el;
 }
 function path(parent,points,color=C.gold,width=3){const el=s('path',{d:points.map((p,i)=>(i?'L':'M')+p.join(',')).join(' '),fill:'none',stroke:color,'stroke-width':width,'stroke-linejoin':'round','stroke-linecap':'round'});parent.append(el);return el;}
 function stage(ctx,title=(g.LESSON||{}).title||'Интерактивный урок',kicker=(g.LESSON||{}).kicker||'',source=((g.LESSON||{}).source||{}).label||'Учебная схема · данные иллюстративные'){
@@ -109,5 +118,26 @@ function cell(parent,x,y,r=30,color=C.gold,id=''){
 }
 function grid(parent,ox,oy,k,xmin=-1,xmax=3,ymin=-3,ymax=1){const q=group(parent);for(let x=xmin;x<=xmax;x++)line(q,ox+k*x,oy-k*ymin,ox+k*x,oy-k*ymax,x===0?'var(--color-muted)':'var(--color-bg)',x===0?1.7:1);for(let y=ymin;y<=ymax;y++)line(q,ox+k*xmin,oy-k*y,ox+k*xmax,oy-k*y,y===0?'var(--color-muted)':'var(--color-bg)',y===0?1.7:1);return q;}
 function note(html,anchor='',url){return T.note(html,anchor,url);}
-g.F={phase,revealStroke,growArrow,stage,label,line,seg,dot,pos,at,put,arrow,path,group,opacity,tween,step,driver,image,cell,grid,note,lerp:(a,b,t)=>a+(b-a)*t,clamp:t=>Math.max(0,Math.min(1,t))};
+/* A recap scene for a figure or a result: how to read it, one to three numbered takeaways revealed one per step,
+   and what they mean. def: {title,kicker,source,chartTitle,read,readLabel,points:[[head,body],…],meaning,meaningLabel,
+   captions:[points+2],chart(svg,box)->paint(k)}. Texts are source strings; translate them with D.i18n.pack. */
+function recap(ctx,def){
+ const n=def&&Array.isArray(def.points)?def.points.length:0;
+ if(n<1||n>3)throw new RangeError('recap takes one to three points');
+ if(!Array.isArray(def.captions)||def.captions.length!==n+2)throw new RangeError('recap needs one caption per state: points + 2');
+ const v=stage(ctx,def.title,def.kicker,def.source),svg=v.svg,state={k:0},L=g.L,since=(k,at)=>Math.max(0,Math.min(1,(k-at)*2+1));
+ const flat=el=>{el.setAttribute('stroke-linecap','butt');return el;},bold=el=>{el.setAttribute('font-weight',600);return el;};
+ if(def.chartTitle)L.textBox(svg,{x:60,y:148,width:570,height:34,text:def.chartTitle,size:17,color:C.gold,weight:600,align:'left',padding:2});
+ const paintChart=typeof def.chart==='function'?def.chart(svg,{x:60,y:190,width:560,height:348}):null;
+ flat(line(svg,651,154,651,242,C.gold,3));bold(label(svg,668,166,def.readLabel||'Как читать',17,C.gold,'start'));
+ L.textBox(svg,{x:662,y:180,width:554,height:60,text:def.read,size:16.5,align:'left',valign:'top',padding:4});
+ const cards=def.points.map((p,i)=>{const q=group(svg),y=256+i*96;line(q,650,y-4,1220,y-4,C.dim,1);bold(label(q,668,y+26,String(i+1),30,C.gold));bold(label(q,698,y+25,p[0],21,C.white,'start'));L.textBox(q,{x:696,y:y+38,width:516,height:50,text:p[1],size:16,color:C.grey,align:'left',valign:'top',padding:1});return q;});
+ const strip=group(svg);flat(line(strip,60,546,1220,546,C.gold,2));bold(label(strip,62,577,def.meaningLabel||'Что это значит',18,C.gold,'start'));
+ L.textBox(strip,{x:240,y:547,width:972,height:60,text:def.meaning,size:18,align:'left',padding:3});
+ function paint(){if(paintChart)paintChart(state.k);cards.forEach((q,i)=>opacity(q,since(state.k,i+1)));opacity(strip,since(state.k,n+1));}
+ paint();v.caption(def.captions[0]);
+ for(let k=1;k<=n+1;k++)step(ctx,v,state,{k},paint,def.captions[k],1200);
+ return v.root;
+}
+g.F={phase,revealStroke,growArrow,stage,label,line,seg,dot,pos,at,put,arrow,frame,recap,path,group,opacity,tween,step,driver,image,cell,grid,note,lerp:(a,b,t)=>a+(b-a)*t,clamp:t=>Math.max(0,Math.min(1,t))};
 })(window);

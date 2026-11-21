@@ -101,7 +101,7 @@
   color: var(--color-text);
   background: transparent;
   border: 1px solid var(--color-dim);
-  border-radius: 4px;
+  border-radius:0;
   padding: 5px 12px;
   cursor: pointer;
   --btn: var(--blue);
@@ -129,7 +129,7 @@ kbd { font-family: var(--f-ui); font-size: 12px; padding: 1px 6px; border: 1px s
   padding: 8px 12px;
   background: var(--color-bg);
   border: 1px solid var(--color-dim);
-  border-radius: 5px;
+  border-radius:0;
   font-family: var(--f-ui);
   font-size: 13.5px;
   line-height: 1.4;
@@ -151,7 +151,7 @@ kbd { font-family: var(--f-ui); font-size: 12px; padding: 1px 6px; border: 1px s
   top: 150px;
   padding: 34px 44px;
   border: 1px solid color-mix(in srgb, var(--color-focus) 35.0%, transparent);
-  border-radius: 10px;
+  border-radius:0;
   background: var(--color-bg);
   box-shadow: 0 0 0 2000px color-mix(in srgb, var(--color-bg) 90.0%, transparent);
   z-index: 4;

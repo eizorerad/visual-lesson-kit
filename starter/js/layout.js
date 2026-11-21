@@ -177,5 +177,24 @@ function watch(root,ctx){
  }
  const api={schedule,dispose};watchers.set(root,api);if(ctx&&typeof ctx.onDispose==='function')ctx.onDispose(dispose);schedule();return api;
 }
-global.L={inset,rows:(b,n,o)=>tracks(b,n,o,true),columns:(b,n,o)=>tracks(b,n,o,false),textBox,contract,audit,relayout,reflow,ready,watch};
+/* Where to put a label beside node i of a drawn graph: of 24 directions at `radius`, the one with the most room
+   from every edge, every other node and every label placed so far. The chosen point joins `taken`. */
+function spot(points,edges,i,radius,taken,bounds){
+ if(!Array.isArray(points)||!points[i]||!(radius>0))throw new TypeError('spot needs node points, a node index and a positive radius');
+ taken=taken||[];
+ const to=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
+ let best=null;
+ for(let k=0;k<24;k++){
+  const angle=-Math.PI/2+k*Math.PI/12,p=[points[i][0]+radius*Math.cos(angle),points[i][1]+radius*Math.sin(angle)];
+  if(bounds&&(p[0]<bounds.x||p[0]>bounds.x+bounds.width||p[1]<bounds.y||p[1]>bounds.y+bounds.height))continue;
+  let room=Infinity;
+  (edges||[]).forEach(e=>{room=Math.min(room,to(p,points[e[0]],points[e[1]]));});
+  points.forEach((q,j)=>{if(j!==i)room=Math.min(room,Math.hypot(p[0]-q[0],p[1]-q[1])-8);});
+  taken.forEach(q=>{room=Math.min(room,Math.hypot(p[0]-q[0],p[1]-q[1])-12);});
+  if(!best||room>best.room+.01)best={p,room};
+ }
+ if(!best)throw new RangeError('spot found no direction inside the bounds');
+ taken.push(best.p);return best.p;
+}
+global.L={inset,rows:(b,n,o)=>tracks(b,n,o,true),columns:(b,n,o)=>tracks(b,n,o,false),textBox,contract,audit,relayout,reflow,ready,watch,spot};
 })(window);
