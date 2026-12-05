@@ -32,6 +32,8 @@ For RNA folding, pairing/stacking, A-minor contacts or hydrated magnesium, see `
 
 For chromatin accessibility, Tn5, paired-end reading or fragment-length distributions, see `atac-components` for independent views. Use `atac-seq` when adapting the full film. Source data, builders and portable QA travel with generated projects; synthetic records and authored docking are explicitly distinguished from PDB coordinates.
 
+For a figure that must look exactly as matplotlib, seaborn, pandas, plotly or Altair draw it in a notebook, select `python-figures`: scene modules in the project's `figures/`, `python3 figures/render.py`, then `FIG.figure` on the stage. Draw from the analysis's own data and code and label simulated examples; buttons switch between figures drawn in advance, and the page computes nothing.
+
 A new episode can use `scene` and `story`; a repair can go directly to `layout`, `clearance`, `motion`, `hit-audit` or the relevant domain. Cards distinguish ready components, compositions and missing external capabilities. Do not force a scientific question into an unrelated example.
 
 ## Create, verify and export

@@ -5,7 +5,7 @@
   "description": "Portable SVG lesson starter; Node dependencies are for development tests only.",
   "scripts": {
     "test": "node --test tests/*.cjs",
-    "test:scaffold-browser": "node --test tests/browser/scaffold-startup.cjs"
+    "test:scaffold-browser": "node --test tests/browser/scaffold-startup.cjs tests/browser/python-figures.cjs"
   },
   "devDependencies": {
     "jsdom": "30.0.1",

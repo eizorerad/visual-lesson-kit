@@ -9,7 +9,7 @@
   {
    "id": "drawing",
    "title": "Drawing and layout / Рисунок и размещение",
-   "summary": "Create scenes, measured text, exact connectors and source-image views."
+   "summary": "Create scenes, measured text, exact connectors, source-image views and figures drawn in Python."
   },
   {
    "id": "motion",
@@ -1643,6 +1643,67 @@
     "perspective",
     "story",
     "molecular-simulation"
+   ]
+  },
+  {
+   "id": "python-figures",
+   "branch": "drawing",
+   "title": "Figures from Python / Рисунки из Python",
+   "summary": "Show matplotlib, seaborn, pandas, plotly or Altair figures exactly as a notebook draws them, drawn in both languages, and switch between states drawn in advance.",
+   "keywords": [
+    "matplotlib",
+    "seaborn",
+    "jupyter",
+    "notebook figure",
+    "plotly",
+    "altair",
+    "pandas plot",
+    "plotnine",
+    "python figure",
+    "FIG.figure",
+    "figures/render.py",
+    "рисунок из Python",
+    "график из блокнота",
+    "правдоподобный график",
+    "как в jupyter",
+    "блокнот",
+    "ноутбук"
+   ],
+   "status": "ready",
+   "guides": [
+    {
+     "path": "python-figures.md",
+     "section": "1. Как это устроено"
+    },
+    {
+     "path": "python-figures.md",
+     "section": "3. Модуль сцены"
+    },
+    {
+     "path": "python-figures.md",
+     "section": "5. Сцена в браузере"
+    },
+    {
+     "path": "python-figures.md",
+     "section": "6. Проверки"
+    }
+   ],
+   "sources": [
+    "js/lib/figures.js",
+    "figures/vlk_figures.py",
+    "figures/render.py",
+    "qa/figures/check.cjs"
+   ],
+   "examples": [
+    "figures/examples/demo.py",
+    "figures/examples/demo-scene.js"
+   ],
+   "caveat": "A figure from Python is an image: its numbers come from the analysis that drew it, not from the page. Draw from the analysis's own data with the same code, and label simulated examples on the stage.",
+   "related": [
+    "source-figure",
+    "provenance",
+    "scene",
+    "export-qa"
    ]
   },
   {

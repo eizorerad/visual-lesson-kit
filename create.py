@@ -34,13 +34,13 @@ GUIDES = ('START.md', 'authoring.md', 'components.md', 'qa.md', 'provenance.md',
           'molecular-views.md', 'molecular-views-api.md', 'molecular-data.md', 'three-dimensional.md',
           'explanation-geometry.md', 'explanation-design.md',
           'interaction-regions.md', 'hit-region-audit.md', 'pipeline-synthesis.md', 'film.md', 'film-review.md',
-          'narrated-video.md', 'graph-alignment.md')
+          'narrated-video.md', 'graph-alignment.md', 'python-figures.md')
 
-# Runtime, shell, export and notices: present in every project, full or lean.
+# Runtime, shell, export, notices, checks and the Python figure tools: present in every project, full or lean.
 CORE = ('AGENTS.md', 'README.md', 'serve.py', 'build/bundle.py', 'build/inspect.html', 'build/inspect.js',
         'css/', 'js/lib/', 'js/i18n/', 'js/appearance.js', 'js/boot.js', 'js/deck.js', 'js/film.js',
         'js/layout.js', 'js/lesson.js', 'js/motion.js', 'js/player.js', 'js/cinema-timeline.js',
-        'js/interaction-regions.js', 'assets/fonts/', 'qa/film/')
+        'js/interaction-regions.js', 'assets/fonts/', 'qa/film/', 'figures/', 'qa/figures/')
 # A lean project carries the runtime files its page loads plus the sources,
 # builders and checks that regenerate or verify those files.
 FAMILIES = {
