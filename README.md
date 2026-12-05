@@ -125,6 +125,10 @@ The [RNA prediction template](docs/rna-prediction.md) preserves a continuous cau
 
 The molecular constructor combines two high-level presets—`MolecularScenes.overview` and `MolecularScenes.detail`—with lower-level trace, fragment, camera, locator and control components. Follow the [assembly recipe](docs/molecular-views.md), [API](docs/molecular-views-api.md) and [PDB import guide](docs/molecular-data.md). Rotating source coordinates changes the view; it does not compute a folding trajectory or molecular dynamics.
 
+## Figures from Python
+
+When a scene must show a figure exactly as the analysis notebook draws it, draw it in Python: matplotlib, seaborn, pandas, plotnine, plotly or Altair. Every generated project has `figures/`: a scene module `figures/<scene>.py` defines `render(saver)`, and `python3 figures/render.py` saves each figure in Russian and English (translated labels, decimal commas) as lossless WebP with a manifest. `FIG.figure` (`js/lib/figures.js`) places it on the stage and shows the image for the page's language; buttons switch between figures drawn in advance, and the page computes nothing. `figures/figures.ipynb` runs the same code in Jupyter; `python3 figures/render.py --check` and `node qa/figures/check.cjs` check files, sizes, languages and the export. See [docs/python-figures.md](docs/python-figures.md) and the example in `starter/figures/examples/`.
+
 ## Look at the frames
 
 Automated checks measure text bounds, node identity and sources; they cannot see an empty stage or a drawing lost in a corner. Every generated project carries a frame review:
