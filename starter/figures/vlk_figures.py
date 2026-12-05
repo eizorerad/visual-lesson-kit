@@ -447,9 +447,12 @@ def render_scene(scene: str, lesson_dir=None) -> Saver:
     _forget_helpers(figures)
     notebook_style()                              # before the module runs, so a style it sets at the top stays
     module = _load_scene(source)
+    dpi = getattr(module, "DPI", DPI)             # a scene may draw sharper: figures shown larger, a big screen
+    if isinstance(dpi, bool) or not isinstance(dpi, (int, float)) or not 50 <= dpi <= 600:
+        raise ValueError(f"figures/{scene}.py: DPI must be a number from 50 to 600, got {dpi!r}")
     with tempfile.TemporaryDirectory(dir=lesson, prefix=".figures-") as tmp:
         staging = Path(tmp)
-        saver = Saver(lesson, scene, out=staging / "new")
+        saver = Saver(lesson, scene, out=staging / "new", dpi=int(dpi))
         data = module.render(saver) or {}
         staged = staging / "manifest.js"
         staged.write_text(saver.manifest_text(data), encoding="utf-8")   # raises before the lesson changes

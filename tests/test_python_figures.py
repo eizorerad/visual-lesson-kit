@@ -382,6 +382,22 @@ class MatplotlibTests(unittest.TestCase):
             self.assertEqual(C.read_manifest(lesson / 'js/figs/s1.js')[1], {'lw': 7})
             self.assertEqual(C.read_manifest(lesson / 'js/figs/s2.js')[1], {'lw': 1.5})
 
+    def test_a_scene_may_set_its_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lesson = lesson_with_figures(Path(tmp))
+            (lesson / 'figures/s1.py').write_text(
+                'import vlk_figures as V\n\nDPI = 90\n\n'
+                'def blank():\n    fig, ax = V.figure((2, 1))\n    ax.set_axis_off()\n    return fig\n\n'
+                'def render(saver):\n    saver.render("a", blank, neutral=True)\n')
+            result = self.run_render(lesson)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            entry = C.read_manifest(lesson / 'js/figs/s1.js')[0]['s1/a']
+            self.assertEqual((entry['w'], entry['h'], entry['dpi']), (180, 90, 90))
+            (lesson / 'figures/s1.py').write_text((lesson / 'figures/s1.py').read_text().replace('DPI = 90', 'DPI = "high"'))
+            refused = self.run_render(lesson)
+            self.assertEqual(refused.returncode, 1)
+            self.assertIn('DPI must be a number', refused.stderr)
+
     def test_one_failing_scene_does_not_stop_the_others(self):
         with tempfile.TemporaryDirectory() as tmp:
             lesson = lesson_with_figures(Path(tmp))
