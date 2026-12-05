@@ -93,6 +93,19 @@ class NamesAndScenesTests(unittest.TestCase):
                 Path(tmp, name).write_text(text)
             self.assertEqual(V.scene_modules(tmp), ['s01', 'side_effect'])
 
+    def test_a_file_that_is_not_python_is_named_and_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, 's01.py').write_text('def render(saver):\n    pass\n')
+            Path(tmp, 's02.py').write_text('def render(saver)\n    pass\n')
+            Path(tmp, 's03.py').write_bytes(b'def render(saver):\n    pass\n\x00\n')
+            scenes, broken = V.scan_scenes(tmp)
+            self.assertEqual(scenes, ['s01'])
+            self.assertEqual(sorted(broken), ['s02', 's03'])
+            self.assertIn('line 1', broken['s02'])
+            self.assertEqual(V.scene_modules(tmp), ['s01'])
+            self.assertEqual(V.scan_scenes(tmp, ['s01']), (['s01'], {}), 'only the named files are read')
+            self.assertEqual(set(V.scan_scenes(tmp, ['s02', 'nothing'])[1]), {'s02'})
+
 
 class ManifestTests(unittest.TestCase):
     def test_manifest_round_trip_and_script_safety(self):
@@ -407,6 +420,76 @@ class MatplotlibTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn('s1: not drawn', result.stderr)
             self.assertEqual(C.read_manifest(lesson / 'js/figs/s2.js')[1], {'ok': True})
+
+    def test_a_file_that_cannot_be_parsed_stops_only_itself(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lesson = lesson_with_figures(Path(tmp))
+            (lesson / 'figures/s1.py').write_text('def render(saver):\n    return {"ok": 1}\n')
+            (lesson / 'figures/s2.py').write_text('def render(saver)\n    return {}\n')
+            named = self.run_render(lesson, 's1')
+            self.assertEqual(named.returncode, 0, named.stderr)
+            self.assertEqual(C.read_manifest(lesson / 'js/figs/s1.js')[1], {'ok': 1})
+            (lesson / 'js/figs/s1.js').unlink()
+            every = self.run_render(lesson)
+            self.assertEqual(every.returncode, 1, every.stderr)
+            self.assertIn('figures/s2.py cannot be read', every.stderr)
+            self.assertIn('s2: not drawn', every.stderr)
+            self.assertEqual(C.read_manifest(lesson / 'js/figs/s1.js')[1], {'ok': 1}, 'the healthy scene is drawn')
+            self.assertEqual(self.run_render(lesson, 's2').returncode, 1)
+            with self.assertRaisesRegex(ValueError, 'figures/s2.py'):
+                V.render_scenes(lesson_dir=lesson)
+
+    def in_process(self, lesson: Path) -> None:
+        """Undo what drawing in this process leaves behind: the lesson's figures/ on the import path, its modules."""
+        figures = str((lesson / 'figures').resolve())
+        self.addCleanup(lambda: sys.path.remove(figures) if figures in sys.path else None)
+        for name in ('helper', 'vlk_scene_s1'):
+            self.addCleanup(sys.modules.pop, name, None)
+
+    def test_an_edited_scene_and_helper_are_read_from_their_source(self):
+        import py_compile
+        with tempfile.TemporaryDirectory() as tmp:
+            lesson = lesson_with_figures(Path(tmp))
+            self.in_process(lesson)
+            helper, scene = lesson / 'figures/helper.py', lesson / 'figures/s1.py'
+            helper.write_text('VALUE = 1\n')
+            scene.write_text('import helper\n\nSTEP = 1\n\ndef render(saver):\n    return {"step": STEP, "value": helper.VALUE}\n')
+            V.render_scene('s1', lesson)
+            self.assertEqual(C.read_manifest(lesson / 'js/figs/s1.js')[1], {'step': 1, 'value': 1})
+            for path, old, new in ((helper, 'VALUE = 1', 'VALUE = 2'), (scene, 'STEP = 1', 'STEP = 2')):
+                py_compile.compile(str(path), cfile=importlib.util.cache_from_source(str(path)), doraise=True,
+                                   invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
+                stat = path.stat()
+                path.write_text(path.read_text().replace(old, new))          # the same size
+                os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))       # and time: the cached bytecode looks current
+            V.render_scene('s1', lesson)
+            self.assertEqual(C.read_manifest(lesson / 'js/figs/s1.js')[1], {'step': 2, 'value': 2})
+
+    def test_a_manifest_that_cannot_be_replaced_keeps_the_previous_figures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lesson = lesson_with_figures(Path(tmp))
+            self.in_process(lesson)
+            scene = lesson / 'figures/s1.py'
+            scene.write_text('import vlk_figures as V\n\nK = 1\n\n'
+                             'def line():\n    fig, ax = V.figure((2, 1))\n    ax.plot([0, 1], [0, K])\n    return fig\n\n'
+                             'def render(saver):\n    saver.render("a", line, neutral=True)\n    return {"k": K}\n')
+            V.render_scene('s1', lesson)
+            manifest, folder = lesson / 'js/figs/s1.js', lesson / 'assets/figs/s1'
+            before = manifest.read_text()
+            images = {p.name: p.read_bytes() for p in folder.iterdir()}
+            scene.write_text(scene.read_text().replace('K = 1', 'K = 3'))
+            replace = os.replace
+
+            def refuse_manifest(src, dst, *args, **kwargs):
+                if str(dst).endswith(os.path.join('js', 'figs', 's1.js')):
+                    raise PermissionError('read-only')
+                return replace(src, dst, *args, **kwargs)
+
+            with mock.patch('os.replace', refuse_manifest), self.assertRaises(PermissionError):
+                V.render_scene('s1', lesson)
+            self.assertEqual(manifest.read_text(), before)
+            self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir()}, images, 'the previous images are back')
+            self.assertEqual(list(lesson.glob('.figures-*')), [], 'no temporary folder is left behind')
 
     def test_a_module_named_like_a_standard_module_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

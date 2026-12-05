@@ -392,17 +392,39 @@ def lesson_root() -> Path:
     return LIBRARY.parent
 
 
-def scene_modules(figures_dir=None) -> list[str]:
-    """Modules of figures/ that define render(saver) at top level, in name order, found without importing them.
-    Names starting with vlk_ or _ are not scenes."""
-    names = []
-    for path in sorted(Path(figures_dir or LIBRARY).glob("*.py")):
-        if path.stem.startswith(("vlk_", "_")) or path.stem == "render" or not SEGMENT.fullmatch(path.stem):
+def _may_be_scene(path: Path) -> bool:
+    """Whether a file may hold a scene: names starting with vlk_ or _, and render.py, belong to the kit or helpers."""
+    stem = path.stem
+    return path.is_file() and not stem.startswith(("vlk_", "_")) and stem != "render" and bool(SEGMENT.fullmatch(stem))
+
+
+def scan_scenes(figures_dir=None, names=None) -> tuple[list[str], dict[str, str]]:
+    """The modules of figures/ that define render(saver) at top level, found without importing them, and the files
+    that cannot be read as Python, each with its error: (scenes, {name: error}). With names, only those files are
+    read, in that order, so a half-written module elsewhere does not stop them; a name with no such module is in
+    neither."""
+    figures = Path(figures_dir or LIBRARY)
+    if names is None:
+        paths = sorted(figures.glob("*.py"))
+    else:
+        paths = [figures / f"{name}.py" for name in names if SEGMENT.fullmatch(name)]   # no ../ or folders
+    scenes, broken = [], {}
+    for path in paths:
+        if not _may_be_scene(path):
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        try:
+            tree = ast.parse(path.read_bytes(), filename=path.name)
+        except (OSError, SyntaxError, ValueError) as error:   # a syntax error, a stray null byte, an unreadable file
+            broken[path.stem] = f"{type(error).__name__}: {error}"
+            continue
         if any(isinstance(node, ast.FunctionDef) and node.name == "render" for node in tree.body):
-            names.append(path.stem)
-    return names
+            scenes.append(path.stem)
+    return scenes, broken
+
+
+def scene_modules(figures_dir=None) -> list[str]:
+    """The scene modules of figures/ in name order; scan_scenes() also names the files it could not read."""
+    return scan_scenes(figures_dir)[0]
 
 
 def shadowing(figures_dir=None) -> list[str]:
@@ -413,21 +435,30 @@ def shadowing(figures_dir=None) -> list[str]:
 
 
 def _load_scene(path: Path):
-    """The scene module, executed afresh from its file under a private name, so an edited scene is redrawn without
-    restarting a notebook."""
+    """The scene module, compiled from its current source under a private name, so an edited scene is redrawn
+    without restarting a notebook. Its cached bytecode is not used: Python trusts a .pyc whose source kept its size
+    and modification second, which misses a quick edit."""
     spec = importlib.util.spec_from_file_location(f"vlk_scene_{path.stem}", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module                # dataclasses and pickling look a module up by name
-    spec.loader.exec_module(module)
+    exec(compile(path.read_bytes(), str(path), "exec", dont_inherit=True), module.__dict__)
     return module
 
 
 def _forget_helpers(figures: Path) -> None:
-    """Drop the helper modules of figures/ from the import cache, so a notebook draws with their current code."""
+    """Drop the helper modules of figures/ from the import cache, and their cached bytecode, so the next import
+    compiles their current code (see _load_scene)."""
     for name, module in list(sys.modules.items()):
         path = getattr(module, "__file__", None)
         if path and not name.startswith(("vlk_", "__")) and Path(path).resolve().parent == figures:
             del sys.modules[name]                  # the kit's own modules and render.py (__main__) stay
+    for source in figures.glob("*.py"):
+        if source.stem.startswith("vlk_") or source.stem == "render":
+            continue
+        try:
+            Path(importlib.util.cache_from_source(str(source))).unlink(missing_ok=True)
+        except (NotImplementedError, OSError):     # no bytecode cache here, or a folder we may not write
+            pass
 
 
 def render_scene(scene: str, lesson_dir=None) -> Saver:
@@ -462,12 +493,16 @@ def render_scene(scene: str, lesson_dir=None) -> Saver:
         manifest.parent.mkdir(parents=True, exist_ok=True)
         if target.exists():
             target.rename(old)                    # set aside; removed with the temporary folder
+        installed = False
         try:
             if saver.out.exists():
                 saver.out.rename(target)
+                installed = True
             os.replace(staged, manifest)
-        except OSError:
-            if old.exists() and not target.exists():
+        except OSError:                           # the previous images go back beside the previous manifest
+            if installed:
+                target.rename(staging / "unused")
+            if old.exists():
                 old.rename(target)
             raise
         saver.out = target
@@ -475,9 +510,14 @@ def render_scene(scene: str, lesson_dir=None) -> Saver:
 
 
 def render_scenes(scenes=None, lesson_dir=None) -> list[Saver]:
-    """Draw the named scenes, or every scene module when none is named."""
+    """Draw the named scenes, or every scene module when none is named. Then a file of figures/ that cannot be read
+    as Python stops the call before anything is drawn; name the scenes to draw the others meanwhile."""
     lesson = Path(lesson_dir or lesson_root())
-    return [render_scene(scene, lesson) for scene in scenes or scene_modules(lesson / "figures")]
+    if not scenes:
+        scenes, broken = scan_scenes(lesson / "figures")
+        if broken:
+            raise ValueError("; ".join(f"figures/{name}.py cannot be read: {error}" for name, error in broken.items()))
+    return [render_scene(scene, lesson) for scene in scenes]
 
 
 def summary(savers) -> list[str]:

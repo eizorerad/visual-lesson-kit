@@ -5,10 +5,10 @@
     python3 figures/render.py --check         check the saved figures without drawing anything
 
 A scene module figures/<scene>.py defines render(saver); its images go to assets/figs/<scene>/ (the old ones are
-replaced only when the scene draws without an error) and its manifest to js/figs/<scene>.js. A scene that fails is
-reported and the others are still drawn; the exit code is then 1. The figures need
-matplotlib and Pillow, plus whatever the scene draws with (seaborn, pandas, plotly with kaleido, Altair with
-vl-convert-python). Guide: guide/python-figures.md.
+replaced only when the scene draws without an error) and its manifest to js/figs/<scene>.js. A scene that fails, or
+a file that cannot be read as Python, is reported and the others are still drawn; the exit code is then 1. The
+figures need matplotlib and Pillow, plus whatever the scene draws with (seaborn, pandas, plotly with kaleido,
+Altair with vl-convert-python). Guide: guide/python-figures.md.
 """
 import argparse
 import os
@@ -34,16 +34,22 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     lesson, failed = HERE.parent, []
     if not args.check:
-        known = V.scene_modules(HERE)
-        unknown = [s for s in args.scenes if s not in known]
+        # Only the named files are read, so a half-written module elsewhere stops nothing; unreadable ones fail alone.
+        scenes, broken = V.scan_scenes(HERE, args.scenes or None)
+        unknown = [s for s in args.scenes if s not in scenes and s not in broken]
         if unknown:
+            known = V.scene_modules(HERE)
             parser.error(f"no scene module defines render(saver): {', '.join(unknown)}; scenes: {', '.join(known) or 'none'}")
         clash = V.shadowing(HERE)
         if clash:
             parser.error(f"rename {', '.join('figures/' + name for name in clash)}: a file named like a Python "
                          "standard module replaces it for every library")
+        for name, error in broken.items():
+            print(f"figures/{name}.py cannot be read: {error}", file=sys.stderr)
+            print(f"{name}: not drawn; its previous figures are kept", file=sys.stderr)
+            failed.append(name)
         savers = []
-        for scene in args.scenes or known:
+        for scene in scenes:
             try:
                 savers.append(V.render_scene(scene, lesson))
             except Exception:                      # one broken scene must not stop the others
